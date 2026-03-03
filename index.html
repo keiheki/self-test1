@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>心情溫度計 - 簡易自我評估</title>
+    <link href="https://fonts.googleapis.com/css2?family=Zhi+Mang+Xing&family=Ma+Shan+Zheng&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --warm-bg: #fffcf2;
+            --warm-accent: #eb5e28;
+            --warm-text: #403d39;
+            --handwriting: 'Zhi Mang Xing', cursive;
+        }
+
+        body {
+            background-color: var(--warm-bg);
+            color: var(--warm-text);
+            font-family: 'Noto Sans TC', sans-serif;
+            line-height: 1.6;
+        }
+
+        .handwriting-text {
+            font-family: var(--handwriting);
+            font-size: 1.5rem;
+        }
+
+        .title-gradient {
+            font-size: 3.5rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #f97316, #ea580c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px rgba(235, 94, 40, 0.1);
+        }
+
+        .radio-group label {
+            transition: all 0.2s;
+            cursor: pointer;
+            border: 2px solid #eee;
+            border-radius: 0.75rem;
+            padding: 0.5rem 1rem;
+            display: inline-block;
+            margin: 0.25rem;
+            font-size: 0.95rem;
+        }
+
+        .radio-group input[type="radio"]:checked + label {
+            background-color: var(--warm-accent);
+            color: white;
+            border-color: var(--warm-accent);
+        }
+
+        .radio-group input[type="radio"] {
+            display: none;
+        }
+
+        #result-box {
+            display: none;
+            border: 3px dashed var(--warm-accent);
+            background-color: #fffaf0;
+        }
+
+        .btn-calculate {
+            background-color: var(--warm-accent);
+            transition: transform 0.2s;
+        }
+
+        .btn-calculate:hover {
+            transform: scale(1.05);
+            background-color: #d44d1d;
+        }
+
+        .loading-spinner {
+            display: none;
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border-left-color: #fff;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-3xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="title-gradient">心情溫度計</h1>
+            <div class="handwriting-text text-orange-700 px-4">
+                人生總有遇到困頓時，有時一股說不上來莫名心情，困在那裡...<br>
+                拿起心情溫度計吧！簡易的問題，幫助自己找出下一步。
+            </div>
+        </header>
+
+        <main class="card p-6 md:p-10 mb-8">
+            <div class="mb-8 p-4 bg-orange-50 rounded-lg border-l-4 border-orange-400">
+                <p class="font-bold text-orange-800">回答說明：</p>
+                <p class="text-sm">請就過去一週內，這些問題使您感到困擾或苦惱的程度進行評分。</p>
+            </div>
+
+            <form id="moodForm" class="space-y-8">
+                <div id="questions-container"></div>
+
+                <div class="pt-6 border-t border-gray-100">
+                    <p class="text-lg font-medium mb-3 text-red-600">6. ＊ 有自殺的想法</p>
+                    <div class="radio-group flex flex-wrap">
+                        <input type="radio" name="q5" value="0" id="q5_0" required><label for="q5_0">完全沒有 (0分)</label>
+                        <input type="radio" name="q5" value="1" id="q5_1"><label for="q5_1">輕微 (1分)</label>
+                        <input type="radio" name="q5" value="2" id="q5_2"><label for="q5_2">中等 (2分)</label>
+                        <input type="radio" name="q5" value="3" id="q5_3"><label for="q5_3">厲害 (3分)</label>
+                        <input type="radio" name="q5" value="4" id="q5_4"><label for="q5_4">非常厲害 (4分)</label>
+                    </div>
+                </div>
+
+                <div class="text-center pt-8">
+                    <button type="button" id="submitBtn" onclick="calculateScore()" class="btn-calculate text-white font-bold py-3 px-10 rounded-full text-xl shadow-lg flex items-center justify-center mx-auto">
+                        <span id="btnText">計算總分並送出資料</span>
+                        <div id="spinner" class="loading-spinner ml-3"></div>
+                    </button>
+                    <p id="msg" class="mt-4 text-sm font-bold text-green-600 hidden">資料已成功送出到試算表！</p>
+                </div>
+            </form>
+        </main>
+
+        <div id="result-box" class="card p-8 text-center mb-10">
+            <div class="text-2xl font-bold mb-4">您的測驗得分為：<span id="score-display" class="text-4xl text-orange-600">0</span> 分</div>
+            <div id="score-description" class="handwriting-text text-gray-800 leading-relaxed text-2xl"></div>
+        </div>
+    </div>
+
+    <script>
+        // 更新為您最新的 Apps Script 網址
+        const scriptURL = 'https://script.google.com/macros/s/AKfycbxdRYtU5BDOJdwp6EfSqhivCkv5_3HOIsnRamxOkjVNkvZeOFrEVlNiFaVEokxlkMW-2g/exec';
+
+        const questions = [
+            "感覺緊張不安",
+            "覺得容易苦惱或動怒",
+            "感覺憂鬱、心情低落",
+            "覺得比不上別人",
+            "睡眠困難（如難以入睡、易醒或早醒）"
+        ];
+
+        const container = document.getElementById('questions-container');
+        questions.forEach((q, index) => {
+            const div = document.createElement('div');
+            div.className = 'mb-8';
+            div.innerHTML = `
+                <p class="text-lg font-medium mb-3">${index + 1}. ${q}</p>
+                <div class="radio-group flex flex-wrap">
+                    <input type="radio" name="q${index}" value="0" id="q${index}_0" required><label for="q${index}_0">完全沒有 (0分)</label>
+                    <input type="radio" name="q${index}" value="1" id="q${index}_1"><label for="q${index}_1">輕微 (1分)</label>
+                    <input type="radio" name="q${index}" value="2" id="q${index}_2"><label for="q${index}_2">中等 (2分)</label>
+                    <input type="radio" name="q${index}" value="3" id="q${index}_3"><label for="q${index}_3">厲害 (3分)</label>
+                    <input type="radio" name="q${index}" value="4" id="q${index}_4"><label for="q${index}_4">非常厲害 (4分)</label>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+
+        async function calculateScore() {
+            const form = document.getElementById('moodForm');
+            const formData = new FormData(form);
+            let payload = new URLSearchParams();
+            let totalScore = 0;
+            let count = 0;
+            let suicideScore = 0;
+
+            for (let [key, value] of formData.entries()) {
+                const score = parseInt(value);
+                payload.append(key, score);
+                if (key === 'q5') suicideScore = score;
+                else totalScore += score;
+                count++;
+            }
+
+            if (count < 6) {
+                alert("請回答所有問題後再進行計算喔！");
+                return;
+            }
+
+            const resultBox = document.getElementById('result-box');
+            const scoreDisplay = document.getElementById('score-display');
+            const descDisplay = document.getElementById('score-description');
+
+            scoreDisplay.innerText = totalScore;
+            resultBox.style.display = 'block';
+
+            let desc = "";
+            if (totalScore <= 5) desc = "身心適應狀況良好，繼續保持微笑喔！";
+            else if (totalScore <= 9) desc = "目前的壓力在正常範圍內，多找朋友聊聊或出門走走吧。";
+            else if (totalScore <= 14) desc = "您可能處於中度情緒困擾，建議找專業諮商師聊聊。";
+            else desc = "您目前情緒困擾較嚴重，建議尋求醫療或心理諮詢專業協助。";
+
+            if (suicideScore >= 2) desc += "<br><span class='text-red-500 font-bold'>＊ 提醒您：自殺想法分數較高，請務必尋求專業協助。</span>";
+            
+            descDisplay.innerHTML = desc;
+            resultBox.scrollIntoView({ behavior: 'smooth' });
+
+            payload.append('totalScore', totalScore);
+            payload.append('description', desc.replace(/<[^>]*>/g, ''));
+            
+            await sendToGoogleSheet(payload);
+        }
+
+        async function sendToGoogleSheet(payload) {
+            const btn = document.getElementById('submitBtn');
+            const spinner = document.getElementById('spinner');
+            const btnText = document.getElementById('btnText');
+            const msg = document.getElementById('msg');
+
+            btn.disabled = true;
+            spinner.style.display = 'block';
+            btnText.innerText = '正在傳送資料...';
+            msg.classList.add('hidden');
+
+            try {
+                // 以 URL 編碼格式 POST，GAS 端可穩定透過 e.parameter 讀取
+                await fetch(scriptURL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    body: payload
+                });
+                
+                msg.classList.remove('hidden');
+                btnText.innerText = '資料傳送完成';
+            } catch (error) {
+                console.error('Error!', error.message);
+                alert("傳送發生錯誤，請檢查網路或網址。");
+                btnText.innerText = '重新送出資料';
+            } finally {
+                spinner.style.display = 'none';
+                setTimeout(() => { btn.disabled = false; }, 3000);
+            }
+        }
+    </script>
+</body>
+</html>
